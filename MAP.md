@@ -37,6 +37,7 @@ Provider-specific code lives under `src/providers/`:
 - `zai.ts`: Z.AI / Zhipu quota provider.
 - `deepseek.ts`: DeepSeek balance provider.
 - `opencode-go.ts`: OpenCode Go rolling, weekly, and monthly usage provider.
+- `minimax.ts`: MiniMax M Plan 5h and weekly usage provider.
 - `registry.ts`: adapter resolution for legacy consumers.
 - `types.ts`: shared normalized provider and runtime-facing types.
 
@@ -59,7 +60,7 @@ Snapshot validation rejects unsafe or non-canonical data before publication or c
 
 `credentials.ts` resolves credentials through provider-specific allowlists. Credential leases carry an epoch and safe account metadata so refresh work can reject stale completions after credential changes.
 
-OpenAI requires top-level OpenCode OAuth metadata: `type: "oauth"`, `access`, `accountId`, and `expires`. Z.AI / Zhipu, DeepSeek, and OpenCode Go can use OpenCode auth entries or supported environment variables. Refresh-only OpenCode entries are treated as missing secrets.
+OpenAI requires top-level OpenCode OAuth metadata: `type: "oauth"`, `access`, `accountId`, and `expires`. Z.AI / Zhipu, DeepSeek, OpenCode Go, and MiniMax can use OpenCode auth entries or supported environment variables. Refresh-only OpenCode entries are treated as missing secrets.
 
 `provider-cache.ts` separates persistent cache identity by provider, account-safe scope, credential variant, and options. Entries without a validated account scope stay memory-only. Cache files are written through private directories, schema validation, digest checks, and atomic temp-file replacement.
 
@@ -107,6 +108,18 @@ OpenCode Go uses `GET https://opencode.ai/zen/go/v1/usage` with `Authorization: 
 - `percent` maps to percent usage and `resetsAt` maps to the window reset timestamp.
 - `status="rate-limited"` or a percentage of at least 100 maps to a reached limit.
 - Missing windows map to `partial`.
+
+### MiniMax
+
+MiniMax uses `GET https://www.minimax.io/v1/token_plan/remains` with `Authorization: Bearer <M Plan API key>`.
+
+- The OpenCode credential candidates are the `minimax-coding-plan` entry, the `minimax` entry, and the `MINIMAX_API_KEY` environment variable; only subscription M Plan keys work.
+- `model_remains[]` holds per-model quota state; the `general` slot maps to the canonical 5h rolling and weekly windows. Missing percents map to `partial`.
+- `current_interval_remaining_percent` and `current_weekly_remaining_percent` are remaining quotas, so used percent is `100 - remaining`.
+- Count fields (`current_*_count`) arrive zeroed on M Plan and are ignored.
+- `start_time`/`end_time` derive the rolling duration and reset; `weekly_end_time` derives the weekly reset.
+- Every `model_remains[]` entry with an interval percent maps to a model breakdown row.
+- A `base_resp.status_code` of 1004 maps to `forbidden`; other non-zero codes map to an api error.
 
 
 ## 7. Rendering rules

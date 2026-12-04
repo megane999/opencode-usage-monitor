@@ -55,6 +55,9 @@ describe("v2 built-in provider catalog", () => {
 		const opencodeGo = BUILTIN_PROVIDER_CATALOG.find(
 			(entry) => entry.metadata.id === "opencode-go",
 		);
+		const minimax = BUILTIN_PROVIDER_CATALOG.find(
+			(entry) => entry.metadata.id === "minimax",
+		);
 
 		expect(zai?.metadata.officialApi.baseUrls).toEqual([
 			"https://api.z.ai",
@@ -75,14 +78,21 @@ describe("v2 built-in provider catalog", () => {
 		expect(opencodeGo?.metadata.officialApi.endpoints).toEqual([
 			{ method: "GET", path: "/zen/go/v1/usage" },
 		]);
+		expect(minimax?.metadata.officialApi.baseUrls).toEqual([
+			"https://www.minimax.io",
+		]);
+		expect(minimax?.metadata.officialApi.endpoints).toEqual([
+			{ method: "GET", path: "/v1/token_plan/remains" },
+		]);
 	});
 
-	test("orders OpenAI, Z.AI, DeepSeek, and OpenCode Go providers", () => {
+	test("orders OpenAI, Z.AI, DeepSeek, OpenCode Go, and MiniMax providers", () => {
 		expect(BUILTIN_PROVIDER_CATALOG.map((entry) => entry.metadata.id)).toEqual([
 			"openai",
 			"zai",
 			"deepseek",
 			"opencode-go",
+			"minimax",
 		]);
 	});
 
@@ -115,6 +125,12 @@ describe("v2 built-in provider catalog", () => {
 					readyProvider("opencode-go", "OpenCode Go"),
 				).id,
 		).toBe("opencode-go");
+		const minimax = BUILTIN_PROVIDER_CATALOG.find(
+			(entry) => entry.metadata.id === "minimax",
+		)?.parseOptions({});
+		expect(
+			minimax?.ok && minimax.value.present(readyProvider("minimax", "MiniMax")).id,
+		).toBe("minimax");
 	});
 
 	test("lists every supported provider credential alias in discovery order", () => {
@@ -152,6 +168,14 @@ describe("v2 built-in provider catalog", () => {
 		expect(opencodeGo?.credentialPolicy.defaultCandidates).toEqual([
 			{ source: "opencode", variant: "opencode-go", name: "opencode-go" },
 			{ source: "env", variant: "opencode-go", name: "OPENCODE_GO_API_KEY" },
+		]);
+		const minimax = BUILTIN_PROVIDER_CATALOG.find(
+			(entry) => entry.metadata.id === "minimax",
+		);
+		expect(minimax?.credentialPolicy.defaultCandidates).toEqual([
+			{ source: "opencode", variant: "minimax", name: "minimax-coding-plan" },
+			{ source: "opencode", variant: "minimax", name: "minimax" },
+			{ source: "env", variant: "minimax", name: "MINIMAX_API_KEY" },
 		]);
 	});
 
